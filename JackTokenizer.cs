@@ -7,6 +7,7 @@ public class JackTokenizer
     private string? _curToken;
     private string _sourceCode;
     public TokenType TokenType { get; private set; }
+    public string? Keyword { get; private set; }
     public char? Symbol { get; private set; }
     public string? Identifier { get; private set; }
     public int? IntVal { get; private set; }
@@ -60,6 +61,7 @@ public class JackTokenizer
             if (_sourceCode.StartsWith(keyword))
             {
                 TokenType = TokenType.KEYWORD;
+                Keyword = keyword;
                 return keyword;
             }
         }
@@ -100,8 +102,8 @@ public class JackTokenizer
         {
             return "";
         }
-        IntVal = int.Parse(match.ToString());
         TokenType = TokenType.INT_CONST;
+        IntVal = int.Parse(match.ToString());
         return match.ToString();
     }
 
@@ -112,8 +114,8 @@ public class JackTokenizer
         {
             return "";
         }
-        StringVal = match.ToString().Replace("\\\"", "");
         TokenType = TokenType.STRING_CONST;
+        StringVal = match.ToString().Replace("\\\"", "");
         return StringVal;
     }
 
@@ -125,6 +127,7 @@ public class JackTokenizer
             return "";
         }
         TokenType = TokenType.IDENTIFIER;
+        Identifier = match.ToString();
         return match.ToString();
     }
 
@@ -137,7 +140,7 @@ public class JackTokenizer
     {
         string token = Tokenize();
         _curToken = token;
-        Lines.Add(FormatLine(token, TokenType));
+        //Lines.Add(FormatLine(token, TokenType));
         _sourceCode = _sourceCode.Substring(token.Length).Trim();
     }
 
