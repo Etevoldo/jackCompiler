@@ -20,26 +20,23 @@ public class CompilationEngine
     private static void TokenizeOne(string inputPath)
     {
         JackTokenizer tokenizer = new(inputPath);
-        //tokenizer.Lines.Add("<tokens>");
 
         XmlWriterSettings settings = new();
         settings.Indent = true;
 
-        using (XmlWriter writer = XmlWriter.Create(
-            inputPath + "Test2.xml", settings))
-        {
-            writer.WriteStartElement("tokens");
-            while (tokenizer.HasMoreTokens())
-            {
-                tokenizer.Advance();
-                WriteAttributes(tokenizer, writer);
-            }
-            writer.WriteEndElement();
-        }
+        using XmlWriter writer
+            = XmlWriter.Create(inputPath + "Test2.xml", settings);
 
-        //File.WriteAllLines($"{inputPath}Test.xml", tokenizer.Lines);
+        writer.WriteStartElement("tokens");
+        while (tokenizer.HasMoreTokens())
+        {
+            tokenizer.Advance();
+            WriteElements(tokenizer, writer);
+        }
+        writer.WriteEndElement();
+
     }
-    private static void WriteAttributes(JackTokenizer tokenizer, XmlWriter writer)
+    private static void WriteElements(JackTokenizer tokenizer, XmlWriter writer)
     {
         // percent-encode special symbols, or convert it to a string
         string? symbol = tokenizer.Symbol switch
