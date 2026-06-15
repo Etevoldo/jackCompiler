@@ -4,7 +4,6 @@ namespace JackAnalyzer;
 
 public class JackTokenizer
 {
-    private string? _curToken;
     private string _sourceCode;
     public TokenType TokenType { get; private set; }
     public string? Keyword { get; private set; }
@@ -108,8 +107,9 @@ public class JackTokenizer
     }
 
     private string TokenizeStringConstant()
-    {
-        Match match = Regex.Match(_sourceCode, @"^\\"".*?""");
+    {   // regex: "sequence of 0 or more (*) characters whithin quotes ("") not
+        // including newline ([^\n]) or double quotes (*? lazy) "
+        Match match = Regex.Match(_sourceCode, @"^""[^\n]*?""");
         if (!match.Success)
         {
             return "";
@@ -139,43 +139,8 @@ public class JackTokenizer
     public void Advance()
     {
         string token = Tokenize();
-        _curToken = token;
-        //Lines.Add(FormatLine(token, TokenType));
         _sourceCode = _sourceCode.Substring(token.Length).Trim();
-    }
-
-    private static string FormatLine(string token, TokenType tokenType)
-    {
-        token = token switch
-        {
-            "<" => "%lt;",
-            ">" => "%gt;",
-            "\"" => "%quot;",
-            "&" => "%amp;",
-            _ => token
-        };
-
-        switch(tokenType)
-        {
-            case TokenType.KEYWORD:
-                return $"<keyword> {token} </keyword>";
-            case TokenType.SYMBOL:
-                return $"<symbol> {token} </symbol>";
-            case TokenType.IDENTIFIER:
-                return $"<identifier> {token} </identifier>";
-            case TokenType.INT_CONST:
-                return $"<integerConstant> {token} </integerConstant>";
-            case TokenType.STRING_CONST:
-                return $"<stringConstant> {token} </stringConstant>";
-            default: return "error";
-        }
     }
 }
 
 public enum TokenType { KEYWORD, SYMBOL, IDENTIFIER, INT_CONST, STRING_CONST }
-public enum Keyword 
-{ 
-    CLASS, METHOD, FUNCTION, CONSTRUCTOR, INT,
-    BOOLEAN, CHAR, VOID, VAR, STATIC, FIELD, LET,
-    DO, IF, ELSE, WHILE, RETURN, TRUE, FALSE, NULL, THIS
-}
