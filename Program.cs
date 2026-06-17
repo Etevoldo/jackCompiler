@@ -9,6 +9,6 @@ class Program
             Console.WriteLine("Missing Input Jack file argument");
             return;
         }
-        CompilationEngine.CompileClass(args[0]);
+        JackAnalyzer.AnalyzeOne(args[0]);
     }
 }
