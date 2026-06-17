@@ -136,13 +136,14 @@ public class JackTokenizer
         return _sourceCode.Length <= 0 ? false : true;
     }
 
-    public void Advance()
+    public string Advance()
     {
         string token = Tokenize();
         if (TokenType != TokenType.STRING_CONST)
             _sourceCode = _sourceCode.Substring(token.Length).Trim();
         else
             _sourceCode = _sourceCode.Substring(token.Length + 2).Trim();
+        return token;
     }
 }
 
