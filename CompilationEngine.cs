@@ -25,7 +25,7 @@ public class CompilationEngine
         settings.Indent = true;
 
         using XmlWriter writer
-            = XmlWriter.Create(inputPath + "Test2.xml", settings);
+            = XmlWriter.Create(inputPath + "T_test.xml", settings);
 
         writer.WriteStartElement("tokens");
         while (tokenizer.HasMoreTokens())
@@ -39,14 +39,15 @@ public class CompilationEngine
     private static void WriteElements(JackTokenizer tokenizer, XmlWriter writer)
     {
         // percent-encode special symbols, or convert it to a string
-        string? symbol = tokenizer.Symbol switch
-        {
-            '<' => "%lt;",
-            '>' => "%gt;",
-            '\"' => "%quot;",
-            '&' => "%amp;",
-            _ => tokenizer.Symbol.ToString()
-        };
+        //string? symbol = tokenizer.Symbol switch
+        //{
+        //    //'<' => "&lt;",
+        //    //'>' => "&gt;",
+        //    //'\"' => "&quot;",
+        //    //'&' => "&amp;",
+        //    _ => tokenizer.Symbol.ToString()
+        //};
+        string symbol = tokenizer.Symbol.ToString();
         switch(tokenizer.TokenType)
         {
             case TokenType.KEYWORD:

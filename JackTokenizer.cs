@@ -7,7 +7,7 @@ public class JackTokenizer
     private string _sourceCode;
     public TokenType TokenType { get; private set; }
     public string? Keyword { get; private set; }
-    public char? Symbol { get; private set; }
+    public char Symbol { get; private set; }
     public string? Identifier { get; private set; }
     public int? IntVal { get; private set; }
     public string? StringVal { get; private set; }
@@ -21,7 +21,7 @@ public class JackTokenizer
         _sourceCode = Regex.Replace(_sourceCode, @"\/\/.*" , "");
 
         //clearing "/* coment */" and "/** comment */ comments
-        _sourceCode = Regex.Replace(_sourceCode, @"/\*+.*/*/",  "");
+        _sourceCode = Regex.Replace(_sourceCode, @"/\*\*(?:.|\n)*?\*/",  "");
 
         // clearing all other whitespace
         _sourceCode = Regex.Replace(_sourceCode, @"\s+", " ");
@@ -107,15 +107,15 @@ public class JackTokenizer
     }
 
     private string TokenizeStringConstant()
-    {   // regex: "sequence of 0 or more (*) characters whithin quotes ("") not
-        // including newline ([^\n]) or double quotes (*? lazy) "
+    {   // regex: whithin quotes (""), a sequence of 0 or more (*) characters,
+        // not including newline ([^\n]) or double quotes (*? lazy)
         Match match = Regex.Match(_sourceCode, @"^""[^\n]*?""");
         if (!match.Success)
         {
             return "";
         }
         TokenType = TokenType.STRING_CONST;
-        StringVal = match.ToString().Replace("\\\"", "");
+        StringVal = match.ToString().Replace("\"", "");
         return StringVal;
     }
 
@@ -139,7 +139,10 @@ public class JackTokenizer
     public void Advance()
     {
         string token = Tokenize();
-        _sourceCode = _sourceCode.Substring(token.Length).Trim();
+        if (TokenType != TokenType.STRING_CONST)
+            _sourceCode = _sourceCode.Substring(token.Length).Trim();
+        else
+            _sourceCode = _sourceCode.Substring(token.Length + 2).Trim();
     }
 }
 
