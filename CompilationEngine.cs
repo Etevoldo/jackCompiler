@@ -125,7 +125,7 @@ public class CompilationEngine
         CompileParameterList();
         Process(")");
         CompileSubroutineBody();
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
 
     private void CompileParameterList()
@@ -176,7 +176,7 @@ public class CompilationEngine
         }
         CompileStatements();
         Process("}");
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
 
     private void CompileStatements()
@@ -231,7 +231,7 @@ public class CompilationEngine
         CompileExpression();
         Process(";");
 
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
     private void CompileIfStatement()
     {
@@ -251,7 +251,7 @@ public class CompilationEngine
             CompileStatements();
             Process("}");
         }
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
 
     private void CompileWhileStatement()
@@ -264,16 +264,19 @@ public class CompilationEngine
         Process("{");
         CompileStatements();
         Process("}");
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
 
     private void CompileDoStatement()
     {
         _writer.WriteStartElement("doStatement");
         Process("do");
-        CompileExpression(); // see page 276
+        //CompileExpression(); // see page 276
+        // above line works fine, but wraps it as an expression xml element
+        // not sure if it will matter in the VM code gen so keeping it here
+        LookAheadCase(); 
         Process(";");
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
 
     private void CompileReturnStatement()
@@ -285,7 +288,7 @@ public class CompilationEngine
             CompileExpression();
         }
         Process(";");
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
 
     private void CompileExpression()
@@ -309,7 +312,7 @@ public class CompilationEngine
                 _=> false
             };
         }
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
 
     private void CompileTerm()
@@ -339,50 +342,55 @@ public class CompilationEngine
             Process(_currentToken);
             CompileTerm();
         } 
-        /* lookahead exception
-         * there are 4 cases when the current token is an identifier:
-         * 1. varName '[' ...
-         * 2. subroutineName '(' ...
-         * 3. (className | varName) '.' ...
-         * 4. varName <anything else>
-         * using the lookahead to determine which of these rules to call
-         */
         else if (_tokenizer.TokenType == TokenType.IDENTIFIER)
         {
-            string lookAhead = _tokenizer.LookAhead();
-            if (lookAhead == "[")
-            {
-                Process(_currentToken);
-                Process("[");
-                CompileExpression();
-                Process("]");
-            }
-            else if (lookAhead == "(")
-            {
-                Process(_currentToken); // subroutineName
-                Process("(");
-                CompileExpressionList();
-                Process(")");
-            }
-            else if (lookAhead == ".")
-            {
-                Process(_currentToken); // className | varName
-                Process(".");
-                if (_tokenizer.TokenType == TokenType.IDENTIFIER)
-                {
-                    Process(_currentToken);
-                }
-                Process("(");
-                CompileExpressionList();
-                Process(")");
-            }
-            else // varName <anything else>
-            {
-                Process(_currentToken);
-            }
+            LookAheadCase();
         }
 
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
+    }
+
+    /* lookahead case
+        * there are 4 cases when the current token is an identifier:
+        * 1. varName '[' ...
+        * 2. subroutineName '(' ...
+        * 3. (className | varName) '.' ...
+        * 4. varName <anything else>
+        * using the lookahead to determine which of these rules to call
+    */
+    private void LookAheadCase()
+    {
+        string lookAhead = _tokenizer.LookAhead();
+        if (lookAhead == "[")
+        {
+            Process(_currentToken);
+            Process("[");
+            CompileExpression();
+            Process("]");
+        }
+        else if (lookAhead == "(")
+        {
+            Process(_currentToken); // subroutineName
+            Process("(");
+            CompileExpressionList();
+            Process(")");
+        }
+        else if (lookAhead == ".")
+        {
+            Process(_currentToken); // className | varName
+            Process(".");
+            if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+            {
+                Process(_currentToken);
+            }
+            Process("(");
+            CompileExpressionList();
+            Process(")");
+        }
+        else // varName <anything else>
+        {
+            Process(_currentToken);
+        }
     }
 
     private void CompileExpressionList()
@@ -391,7 +399,7 @@ public class CompilationEngine
 
         if (_currentToken == ")") // unhappy path
         {
-            _writer.WriteEndElement();
+            _writer.WriteFullEndElement();
             return;
         }
 
@@ -402,7 +410,7 @@ public class CompilationEngine
             CompileExpression();
         }
 
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
     private void CompileVarDec()
     {
@@ -438,7 +446,7 @@ public class CompilationEngine
             }
         }
         Process(";");
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
 
     }
 
