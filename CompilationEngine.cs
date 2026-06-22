@@ -271,9 +271,6 @@ public class CompilationEngine
     {
         _writer.WriteStartElement("doStatement");
         Process("do");
-        //CompileExpression(); // see page 276
-        // above line works fine, but wraps it as an expression xml element
-        // not sure if it will matter in the VM code gen so keeping it here
         LookAheadCase(); 
         Process(";");
         _writer.WriteFullEndElement();
