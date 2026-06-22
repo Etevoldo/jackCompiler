@@ -31,23 +31,79 @@ public class JackTokenizer
 
     private string Tokenize()
     {
-        //TODO loop
         string token = TokenizeKeyword();
-        if (token == "")
+        if (token != "")
         {
-            token = TokenizeSymbol();
+            TokenType = TokenType.KEYWORD;
+            Keyword = token;
+            return token;
         }
-        if (token == "")
+
+        token = TokenizeSymbol();
+        if (token != "")
         {
-            token = TokenizeIntegerConstant();
+            TokenType = TokenType.SYMBOL;
+            Symbol = token[0]; // string to char
+            return token;
         }
-        if (token == "")
+
+        token = TokenizeIntegerConstant();
+        if (token != "")
         {
-            token = TokenizeStringConstant();
+            TokenType = TokenType.INT_CONST;
+            IntVal = int.Parse(token);
+            return token;
         }
-        if (token == "")
+
+        token = TokenizeStringConstant();
+        if (token != "")
         {
-            token = TokenizeIdentifier();
+            TokenType = TokenType.STRING_CONST;
+            StringVal = token;
+            return token;
+        }
+
+        token = TokenizeIdentifier();
+        if (token != "")
+        {
+            TokenType = TokenType.IDENTIFIER;
+            Identifier = token;
+            return token;
+        }
+
+        return token;
+    }
+
+    public string LookAhead()
+    {
+        string token = TokenizeKeyword();
+        if (token != "")
+        {
+            return token;
+        }
+
+        token = TokenizeSymbol();
+        if (token != "")
+        {
+            return token;
+        }
+
+        token = TokenizeIntegerConstant();
+        if (token != "")
+        {
+            return token;
+        }
+
+        token = TokenizeStringConstant();
+        if (token != "")
+        {
+            return token;
+        }
+
+        token = TokenizeIdentifier();
+        if (token != "")
+        {
+            return token;
         }
 
         return token;
@@ -59,8 +115,6 @@ public class JackTokenizer
         {
             if (_sourceCode.StartsWith(keyword))
             {
-                TokenType = TokenType.KEYWORD;
-                Keyword = keyword;
                 return keyword;
             }
         }
@@ -80,8 +134,6 @@ public class JackTokenizer
         {
             if (_sourceCode[0] == symbol)
             {
-                TokenType = TokenType.SYMBOL;
-                Symbol = symbol;
                 return symbol.ToString();
             }
         }
@@ -101,9 +153,8 @@ public class JackTokenizer
         {
             return "";
         }
-        TokenType = TokenType.INT_CONST;
-        IntVal = int.Parse(match.ToString());
-        return match.ToString();
+        string token = match.ToString();
+        return token;
     }
 
     private string TokenizeStringConstant()
@@ -114,9 +165,7 @@ public class JackTokenizer
         {
             return "";
         }
-        TokenType = TokenType.STRING_CONST;
-        StringVal = match.ToString().Replace("\"", "");
-        return StringVal;
+        return match.ToString().Replace("\"", "");
     }
 
     private string TokenizeIdentifier()
@@ -126,8 +175,6 @@ public class JackTokenizer
         {
             return "";
         }
-        TokenType = TokenType.IDENTIFIER;
-        Identifier = match.ToString();
         return match.ToString();
     }
 
@@ -135,8 +182,6 @@ public class JackTokenizer
     {
         return _sourceCode.Length <= 0 ? false : true;
     }
-
-    public string LookAhead() => Tokenize();
     public string Advance()
     {
         string token = Tokenize();
