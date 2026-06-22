@@ -143,10 +143,8 @@ public class CompilationEngine
         {
             Process(_tokenizer.Identifier);
         }
-        else return; // no parameters case
-
         //varName
-        if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+        else if (_tokenizer.TokenType == TokenType.IDENTIFIER)
         {
             Process(_tokenizer.Identifier);
         }
@@ -176,10 +174,206 @@ public class CompilationEngine
         while(_currentToken == "var")
         {
             CompileVarDec();
-            //DEBUG
-            _currentToken = _tokenizer.Advance();
         }
+        CompileStatements();
         Process("}");
+        _writer.WriteEndElement();
+    }
+
+    private void CompileStatements()
+    {
+        _writer.WriteStartElement("statements");
+        bool isStatement = _currentToken switch
+        {
+            "let" or "if" or "while" or "do" or "return" => true,
+            _=> false
+        };
+        while (isStatement)
+        {
+            switch (_currentToken)
+            {
+                case "let": CompileLetStatement(); break;
+                case "if": CompileIfStatement(); break;
+                case "while": CompileWhileStatement(); break;
+                case "do": CompileDoStatement(); break;
+                case "return": CompileReturnStatement(); break;
+            }
+
+            //redundant repetition but less weird than using a do statement
+            isStatement = _currentToken switch
+            {
+                "let" or "if" or "while" or "do" or "return" => true,
+                _=> false
+            };
+        }
+        _writer.WriteEndElement();
+    }
+
+    private void CompileLetStatement()
+    {
+        _writer.WriteStartElement("letStatement");
+
+        Process("let");
+        if (_tokenizer.TokenType == TokenType.IDENTIFIER) // varName
+        {
+            Process(_tokenizer.Identifier);
+        }
+
+        // ('[' expression ']')?
+        if (_currentToken == "[")
+        {
+            Process("[");
+            CompileExpression(); // can of worms
+            Process("]");
+        }
+        Process("=");
+        CompileExpression();
+        Process(";");
+
+        _writer.WriteEndElement();
+    }
+    private void CompileIfStatement()
+    {
+        Process("_IF");
+    }
+
+    private void CompileWhileStatement()
+    {
+        Process("_WHILE");
+    }
+
+    private void CompileDoStatement()
+    {
+        Process("_DO");
+    }
+
+    private void CompileReturnStatement()
+    {
+        Process("_RETURN");
+    }
+
+    private void CompileExpression()
+    {
+        _writer.WriteStartElement("Expression");
+        CompileTerm();
+        bool isOp = _currentToken switch
+        {
+            "+" or "-" or "*" or "/" or "&" or
+            "|" or "<" or ">" or "=" => true,
+            _=> false
+        };
+        while (isOp)
+        {
+            Process(_currentToken);
+            CompileTerm();
+            isOp = _currentToken switch
+            {
+                "+" or "-" or "*" or "/" or "&" or
+                "|" or "<" or ">" or "=" => true,
+                _=> false
+            };
+        }
+        _writer.WriteEndElement();
+    }
+
+    private void CompileTerm()
+    {
+        _writer.WriteStartElement("Term");
+
+        if (_tokenizer.TokenType == TokenType.INT_CONST ||
+            _tokenizer.TokenType == TokenType.STRING_CONST)
+        {
+            Process(_currentToken);
+        }
+        else if (_currentToken == "true" ||
+                 _currentToken == "false"||
+                 _currentToken == "null" ||
+                 _currentToken == "this")
+        {
+            Process(_currentToken);
+        }
+        else if (_currentToken == "(")
+        {
+            Process("(");
+            CompileExpression();
+            Process(")");
+        }
+        else if (_currentToken == "-" || _currentToken == "~")
+        {
+            Process(_currentToken);
+            CompileTerm();
+        } 
+        /* lookahead exception
+         * there are 4 cases when the current token is an identifier:
+         * 1. varName '[' ...
+         * 2. subroutineName '(' ...
+         * 3. (className | varName) '.' ...
+         * 4. varName <anything else>
+         * using the lookahead to determine which of these rules to call
+         */
+        else if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+        {
+            string lookAhead = _tokenizer.LookAhead();
+            if (lookAhead == "[")
+            {
+                Process(_currentToken);
+                Process("[");
+                CompileExpression();
+                Process("]");
+            }
+            else if (lookAhead == "(")
+            {
+                Process(_currentToken); // subroutineName
+                Process("(");
+                CompileExpressionList();
+                Process(")");
+            }
+            else if (lookAhead == ".")
+            {
+                Process(_currentToken); // className | varName
+                Process(".");
+                if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+                {
+                    Process(_currentToken);
+                }
+                Process("(");
+                CompileExpressionList();
+                Process(")");
+            }
+            else // varName <anything else>
+            {
+                Process(_currentToken);
+            }
+        }
+
+        _writer.WriteEndElement();
+    }
+
+    private void CompileExpressionList()
+    {
+        _writer.WriteStartElement("expressionList");
+
+        if (_currentToken == ")") // unhappy path
+        {
+            _writer.WriteEndElement();
+            return;
+        }
+
+        CompileExpression();
+        while (_currentToken == ",")
+        {
+            Process(",");
+            CompileExpression();
+        }
+
+        _writer.WriteEndElement();
+    }
+    private void CompileVarDec()
+    {
+        _writer.WriteStartElement("varDec");
+
+        Process("var");
+        Process(_currentToken); //type shorthand
         //type
         if (_currentToken == "int" ||
             _currentToken == "char" ||
@@ -191,18 +385,25 @@ public class CompilationEngine
         {
             Process(_tokenizer.Identifier);
         }
+
+        // varName
+        if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+        {
+            Process(_tokenizer.Identifier);
+        }
+
+        while (_currentToken == ",")
+        {
+            Process(",");
+            // varName
+            if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+            {
+                Process(_tokenizer.Identifier);
+            }
+        }
+        Process(";");
         _writer.WriteEndElement();
-    }
 
-    private void CompileVarDec()
-    {
-        _writer.WriteStartElement("varDec");
-        _writer.WriteEndElement();
-
-    }
-
-    private void CompileTerm()
-    {
     }
 
     private void Process(string str)
