@@ -22,11 +22,10 @@ public class CompilationEngine
 
         XmlWriterSettings settings = new();
         settings.Indent = true;
+        settings.OmitXmlDeclaration = true;
 
         _writer = XmlWriter.Create(inputPath + "T_test.xml", settings);
 
-        _writer.WriteStartElement("tokens");
-        //writer.WriteEndElement();
     }
 
     public void CompileClass()
@@ -96,7 +95,7 @@ public class CompilationEngine
 
     private void CompileSubRoutine()
     {
-        _writer.WriteStartElement("subRoutineDec");
+        _writer.WriteStartElement("subroutineDec");
         // constructor || function || method
         // (already asserted at function call)
         Process(_currentToken);
@@ -164,12 +163,12 @@ public class CompilationEngine
                 Process(_tokenizer.Identifier);
             }
         }
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement();
     }
 
     private void CompileSubroutineBody()
     {
-        _writer.WriteStartElement("subRoutineBody");
+        _writer.WriteStartElement("subroutineBody");
         Process("{");
         while(_currentToken == "var")
         {
@@ -206,7 +205,9 @@ public class CompilationEngine
                 _=> false
             };
         }
-        _writer.WriteEndElement();
+        _writer.WriteFullEndElement(); 
+        // WriteEndElement would write a short
+        // end tag "<tag/>" if the list is empty
     }
 
     private void CompileLetStatement()
@@ -234,27 +235,62 @@ public class CompilationEngine
     }
     private void CompileIfStatement()
     {
-        Process("_IF");
+        _writer.WriteStartElement("ifStatement");
+        Process("if");
+        Process("(");
+        CompileExpression();
+        Process(")");
+        Process("{");
+        CompileStatements();
+        Process("}");
+
+        if (_currentToken == "else") // ('else' '{' statements '}')?
+        {
+            Process(_currentToken);
+            Process("{");
+            CompileStatements();
+            Process("}");
+        }
+        _writer.WriteEndElement();
     }
 
     private void CompileWhileStatement()
     {
-        Process("_WHILE");
+        _writer.WriteStartElement("whileStatement");
+        Process("while");
+        Process("(");
+        CompileExpression();
+        Process(")");
+        Process("{");
+        CompileStatements();
+        Process("}");
+        _writer.WriteEndElement();
     }
 
     private void CompileDoStatement()
     {
-        Process("_DO");
+        _writer.WriteStartElement("doStatement");
+        Process("do");
+        CompileExpression(); // see page 276
+        Process(";");
+        _writer.WriteEndElement();
     }
 
     private void CompileReturnStatement()
     {
-        Process("_RETURN");
+        _writer.WriteStartElement("returnStatement");
+        Process("return");
+        if (_currentToken != ";")
+        {
+            CompileExpression();
+        }
+        Process(";");
+        _writer.WriteEndElement();
     }
 
     private void CompileExpression()
     {
-        _writer.WriteStartElement("Expression");
+        _writer.WriteStartElement("expression");
         CompileTerm();
         bool isOp = _currentToken switch
         {
@@ -278,7 +314,7 @@ public class CompilationEngine
 
     private void CompileTerm()
     {
-        _writer.WriteStartElement("Term");
+        _writer.WriteStartElement("term");
 
         if (_tokenizer.TokenType == TokenType.INT_CONST ||
             _tokenizer.TokenType == TokenType.STRING_CONST)
@@ -417,6 +453,7 @@ public class CompilationEngine
             //    $"SYNTAX ERROR: ${_currentToken} is expected to be ${str}");
         }
 
+        if (!_tokenizer.HasMoreTokens()) return;
         _currentToken = _tokenizer.Advance();
     }
 
