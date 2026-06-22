@@ -6,11 +6,11 @@ public class JackTokenizer
 {
     private string _sourceCode;
     public TokenType TokenType { get; private set; }
-    public string? Keyword { get; private set; }
+    public string Keyword { get; private set; } = "";
     public char Symbol { get; private set; }
-    public string? Identifier { get; private set; }
-    public int? IntVal { get; private set; }
-    public string? StringVal { get; private set; }
+    public string Identifier { get; private set; } = "";
+    public int IntVal { get; private set; }
+    public string StringVal { get; private set; } = "";
 
     public List<string> Lines {get; set;} = [];
     public JackTokenizer(string inputFile)
@@ -136,6 +136,7 @@ public class JackTokenizer
         return _sourceCode.Length <= 0 ? false : true;
     }
 
+    public string LookAhead() => Tokenize();
     public string Advance()
     {
         string token = Tokenize();
