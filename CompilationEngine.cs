@@ -6,26 +6,23 @@ namespace JackAnalyzer;
 
 public class CompilationEngine
 {
-    private string _inputFile;
-    private string _outputFile;
     private string _currentToken;
     private XmlWriter _writer;
     private JackTokenizer _tokenizer;
 
-    public CompilationEngine(
-        string inputPath, string outputPath, JackTokenizer tokenizer)
+    public CompilationEngine(string inputPath, string outputPath)
     {
-        _inputFile = inputPath;
-        _outputFile = outputPath;
-        _tokenizer = tokenizer;
-        _currentToken = tokenizer.Advance();
+        _tokenizer = new(inputPath);
+        _currentToken = _tokenizer.Advance();
+
+        outputPath = outputPath.Replace(".jack", ".xml");
+        // actual program path:
+        //outputPath = Path.GetFileNameWithoutExtension(outputPath) + ".xml";
 
         XmlWriterSettings settings = new();
         settings.Indent = true;
         settings.OmitXmlDeclaration = true;
-
-        _writer = XmlWriter.Create(inputPath + "T_test.xml", settings);
-
+        _writer = XmlWriter.Create(outputPath, settings);
     }
 
     public void CompileClass()
@@ -53,6 +50,7 @@ public class CompilationEngine
 
         _writer.WriteEndElement();
         _writer.Close();
+        _writer.Dispose();
     }
 
     private void CompileClassVarDec()
@@ -143,7 +141,7 @@ public class CompilationEngine
             Process(_tokenizer.Identifier);
         }
         //varName
-        else if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+        if (_tokenizer.TokenType == TokenType.IDENTIFIER)
         {
             Process(_tokenizer.Identifier);
         }
@@ -159,6 +157,11 @@ public class CompilationEngine
                 Process(_tokenizer.Keyword);
             }
             else if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+            {
+                Process(_tokenizer.Identifier);
+            }
+            //varName
+            if (_tokenizer.TokenType == TokenType.IDENTIFIER)
             {
                 Process(_tokenizer.Identifier);
             }
@@ -464,16 +467,16 @@ public class CompilationEngine
 
     public void WriteElement(string token)
     {
-        string xmlTag;
-        switch(_tokenizer.TokenType)
+        string xmlTag = _tokenizer.TokenType switch
         {
-            case TokenType.KEYWORD:      xmlTag = "keyword"; break;
-            case TokenType.SYMBOL:       xmlTag = "symbol"; break;
-            case TokenType.IDENTIFIER:   xmlTag = "identifier"; break;
-            case TokenType.INT_CONST:    xmlTag = "integerConstant"; break;
-            case TokenType.STRING_CONST: xmlTag = "stringConstant"; break;
-            default:                     xmlTag = "TOKEN TYPE ERROR"; break;
-        }
+            TokenType.KEYWORD => "keyword",
+            TokenType.SYMBOL => "symbol",
+            TokenType.IDENTIFIER => "identifier",
+            TokenType.INT_CONST => "integerConstant",
+            TokenType.STRING_CONST => "stringConstant",
+            _ => "TOKEN TYPE ERROR",
+        };
+
         _writer.WriteElementString(xmlTag, token); 
     }
 }
