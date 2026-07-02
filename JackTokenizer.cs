@@ -76,37 +76,7 @@ public class JackTokenizer
 
     public string LookAhead()
     {
-        string token = TokenizeKeyword();
-        if (token != "")
-        {
-            return token;
-        }
-
-        token = TokenizeSymbol();
-        if (token != "")
-        {
-            return token;
-        }
-
-        token = TokenizeIntegerConstant();
-        if (token != "")
-        {
-            return token;
-        }
-
-        token = TokenizeStringConstant();
-        if (token != "")
-        {
-            return token;
-        }
-
-        token = TokenizeIdentifier();
-        if (token != "")
-        {
-            return token;
-        }
-
-        return token;
+        return _sourceCode[0].ToString();
     }
 
     private string TokenizeKeyword()
