@@ -3,16 +3,31 @@ namespace JackAnalyzer;
 class SymbolTable
 {
     public Dictionary<string, Symbol> Table = [];
-    private readonly List<int> _indexes = [0,0,0,0,0,0];
 
-    public void Reset() { Table.Clear(); _indexes.ForEach(i => i = 0); }
+    // Indexers!
+    public Symbol this[string i] => Table[i];
+
+    public bool TryGetEntry(string name, out Symbol value)
+    {
+        return Table.TryGetValue(name, out value);
+    }
+
+    public readonly List<int> _indexes = [0,0,0,0,0,0];
+
+    public void Reset() { 
+        Table.Clear();
+        for (int i = 0; i < _indexes.Count; i++)
+        {
+            _indexes[i] = 0;
+        }
+    }
 
     public void Define(string name, string type, Kind kind)
     {
         int indexKind = (int)kind;
         Symbol symbol = new Symbol(type, kind, _indexes[indexKind]);
         _indexes[indexKind]++;
-        Table.Add("name", symbol);
+        Table.Add(name, symbol);
     }
     public int VarCount(Kind kind) => _indexes[(int)kind];
     public int IndexOf(string name) => Table[name].Index;
@@ -22,4 +37,4 @@ class SymbolTable
 
 public record Symbol(string Type, Kind Kind, int Index);
 
-public enum Kind { FIELD, STATIC, VAR, ARG, CLASS, SUBROUTINE }
+public enum Kind { STATIC, FIELD, ARG, VAR, NONE }
