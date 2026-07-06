@@ -1,4 +1,5 @@
 using System.Xml;
+using System.Xml.Serialization;
 namespace JackAnalyzer;
 
 public class CompilationEngine
@@ -31,7 +32,13 @@ public class CompilationEngine
         Process("class");
         if (_tokenizer.TokenType == TokenType.IDENTIFIER)
         {
-            Process(_tokenizer.Identifier);
+            //Process(_tokenizer.Identifier);
+            _writer.WriteElementString("name", _currentToken);
+            _writer.WriteElementString("kind", "class");
+            _writer.WriteElementString("index", "0");
+            _writer.WriteElementString("usage", "declared");
+            TryAdvance();
+
         }
 
         Process("{");
@@ -57,34 +64,68 @@ public class CompilationEngine
     {
         _writer.WriteStartElement("classVarDec");
         // static || field (already asserted at function call)
+        Kind kind = _currentToken switch
+        {
+            "static" => Kind.STATIC,
+            "field" => Kind.FIELD,
+            _ => Kind.NONE // not possible
+        };
         Process(_currentToken);
+        //TryAdvance();
 
         //type
-        if (_currentToken == "int" ||
-            _currentToken == "char" ||
-            _currentToken == "boolean")
+        string type;
+        if (_currentToken != "int" &&
+            _currentToken != "char" &&
+            _currentToken != "boolean" &&
+            _tokenizer.TokenType != TokenType.IDENTIFIER)
         {
-            Process(_tokenizer.Keyword);
+            Process("syntax error: expected a type but found: "
+                    + _currentToken);
+            return;
         }
-        else if (_tokenizer.TokenType == TokenType.IDENTIFIER)
-        {
-            Process(_tokenizer.Identifier);
-        }
+        type = _currentToken;
+        Process(_currentToken);
 
         //varName
-        if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+        string name;
+        if (_tokenizer.TokenType != TokenType.IDENTIFIER)
         {
-            Process(_tokenizer.Identifier);
+            Process("syntax error: expected an identifier but found: "
+                    + _currentToken);
         }
+        name = _currentToken;
+        _classTable.Define(name, type, kind);
+
+        _writer.WriteStartElement("identifier");
+        _writer.WriteElementString("name", name);
+        _writer.WriteElementString("kind", _classTable[name].Kind.ToString());
+        _writer.WriteElementString("index",_classTable[name].Index.ToString());
+        _writer.WriteElementString("usage", "declared");
+        _writer.WriteEndElement();
+
+        TryAdvance();
 
         while (_currentToken == ",")
         {
             Process(",");
             //varName
-            if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+            if (_tokenizer.TokenType != TokenType.IDENTIFIER)
             {
-                Process(_tokenizer.Identifier);
+                Process("syntax error: expected an identifier but found: "
+                        + _currentToken);
             }
+            name = _currentToken;
+            _classTable.Define(name, type, kind);
+
+            _writer.WriteStartElement("identifier");
+            _writer.WriteElementString("name", name);
+            _writer.WriteElementString("kind", _classTable[name].Kind.ToString());
+            _writer.WriteElementString("index",_classTable[name].Index.ToString());
+            _writer.WriteElementString("usage", "declared");
+            _writer.WriteEndElement();
+
+            TryAdvance();
         }
 
         Process(";");
@@ -474,7 +515,7 @@ public class CompilationEngine
             }
             else
             {
-                _writer.WriteElementString("SYNTAX_ERROR: UNKNOWN VARIABLE", str);
+                _writer.WriteElementString("UNKNOWN", str);
             }
         }
         else if (_currentToken == str)
@@ -486,6 +527,11 @@ public class CompilationEngine
             //    $"SYNTAX ERROR: ${_currentToken} is expected to be ${str}");
         }
 
+        TryAdvance();
+    }
+
+    private void TryAdvance()
+    {
         if (!_tokenizer.HasMoreTokens()) return;
         _currentToken = _tokenizer.Advance();
     }
