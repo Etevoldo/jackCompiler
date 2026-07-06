@@ -7,6 +7,9 @@ public class CompilationEngine
     private XmlWriter _writer;
     private JackTokenizer _tokenizer;
 
+    private SymbolTable _classTable = new();
+    private SymbolTable _subroutineTable = new();
+
     public CompilationEngine(string inputPath, string outputPath)
     {
         _tokenizer = new(inputPath);
@@ -449,7 +452,32 @@ public class CompilationEngine
 
     private void Process(string str)
     {
-        if (_currentToken == str)
+        if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+        {
+            // uses symbolTable.TryGetValue(value, out value), if fails
+            // add to the table
+            Symbol symbol;
+            if (_subroutineTable.TryGetEntry(str, out symbol))
+            {
+                //_writer.WriteElementString("identifier", str + ": " + symbol);
+                _writer.WriteElementString("name", str);
+                _writer.WriteElementString("kind", symbol.Kind.ToString());
+                _writer.WriteElementString("index", symbol.Index.ToString());
+                _writer.WriteElementString("usage", "used");
+            }
+            else if (_classTable.TryGetEntry(str, out symbol))
+            {
+                _writer.WriteElementString("name", str);
+                _writer.WriteElementString("kind", symbol.Kind.ToString());
+                _writer.WriteElementString("index", symbol.Index.ToString());
+                _writer.WriteElementString("usage", "used");
+            }
+            else
+            {
+                _writer.WriteElementString("SYNTAX_ERROR: UNKNOWN VARIABLE", str);
+            }
+        }
+        else if (_currentToken == str)
             WriteElement(str);
         else
         {
