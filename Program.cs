@@ -4,11 +4,54 @@ class Program
 {
     static void Main(string[] args)
     {
+        Console.WriteLine(args[0]);
         if (args.Length == 0)
         {
             Console.WriteLine("Missing Input Jack file argument");
             return;
         }
         JackAnalyzer.Analyze(args[0]);
+        //UnitTesting();
+    }
+
+    static void UnitTesting()
+    {
+        SymbolTable symbolTable = new();
+        symbolTable.Define("p1", "Point", Kind.VAR);
+        symbolTable.Define("p2", "Point", Kind.VAR);
+        symbolTable.Define("d", "int", Kind.VAR);
+        symbolTable.Define("c", "String", Kind.ARG);
+        symbolTable.Define("e", "STATIC", Kind.ARG);
+
+        foreach (var entry in symbolTable.Table)
+        {
+            Console.WriteLine(entry);
+        }
+        Console.WriteLine("VAR count: " +symbolTable.VarCount(Kind.VAR));
+        Console.WriteLine("ARG count: " +symbolTable.VarCount(Kind.ARG));
+        Console.WriteLine("FIELD count: " +symbolTable.VarCount(Kind.FIELD));
+        symbolTable.Reset();
+        symbolTable.Define("fdd", "String", Kind.FIELD);
+        foreach (var entry in symbolTable.Table)
+        {
+            Console.WriteLine(entry);
+        }
+        Console.WriteLine("VAR count: " +symbolTable.VarCount(Kind.VAR));
+        Console.WriteLine("ARG count: " +symbolTable.VarCount(Kind.ARG));
+        Console.WriteLine("FIELD count: " +symbolTable.VarCount(Kind.FIELD));
+
+        if (symbolTable.TryGetEntry("fdd", out Symbol entry1))
+        {
+            Console.WriteLine("fdd exists:" + entry1);
+        }
+
+        if (symbolTable.TryGetEntry("p2", out Symbol entry2))
+        {
+            Console.WriteLine("p2 exists:" + entry2);
+        }
+        else
+        {
+            Console.WriteLine("p2 doesn't exists");
+        }
     }
 }

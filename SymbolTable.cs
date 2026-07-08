@@ -9,7 +9,13 @@ class SymbolTable
 
     public bool TryGetEntry(string name, out Symbol value)
     {
-        return Table.TryGetValue(name, out value);
+        if (Table.ContainsKey(name))
+        {
+            value = Table[name];
+            return true;
+        }
+        value = null!;
+        return false;
     }
 
     public readonly List<int> _indexes = [0,0,0,0,0,0];
