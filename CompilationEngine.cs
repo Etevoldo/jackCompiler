@@ -4,8 +4,8 @@ namespace JackAnalyzer;
 public class CompilationEngine
 {
     private string _currentToken;
-    private List<string> VMLines = [];
     private JackTokenizer _tokenizer;
+    private VMWriter _vmWriter;
     private SymbolTable _classTable = new();
     private SymbolTable _subroutineTable = new();
 
@@ -15,6 +15,7 @@ public class CompilationEngine
         _currentToken = _tokenizer.Advance();
 
         outputPath = outputPath.Replace(".jack", ".vm");
+        _vmWriter = new(outputPath);
     }
 
     public void CompileClass()
@@ -40,6 +41,7 @@ public class CompilationEngine
         }
         Process("}");
 
+        _vmWriter.Close();
     }
 
     private void CompileClassVarDec()

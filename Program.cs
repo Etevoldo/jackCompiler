@@ -10,11 +10,26 @@ class Program
             Console.WriteLine("Missing Input Jack file argument");
             return;
         }
-        JackAnalyzer.Analyze(args[0]);
-        //UnitTesting();
+        JackCompiler.Compile(args[0]);
+        //VMwriterTesting();
     }
 
-    static void UnitTesting()
+    static void VMwriterTesting()
+    {
+        VMWriter writer = new("./test.vm");
+        writer.WritePush(Segment.ARGUMENT, 1);
+        writer.WritePop(Segment.POINTER, 1);
+        writer.WritePush(Segment.CONSTANT, 0);
+        writer.WritePop(Segment.THAT, 0);
+        writer.WriteArithmetic(Command.sub);
+        writer.WriteLabel("LOOP");
+        writer.WritePush(Segment.ARGUMENT, 0);
+        writer.WriteIf("COMPUTE_ELEMENT");
+        writer.WriteGoto("END");
+        writer.Close();
+    }
+
+    static void UnitTestingSymbolTable()
     {
         SymbolTable symbolTable = new();
         symbolTable.Define("p1", "Point", Kind.VAR);

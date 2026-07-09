@@ -1,26 +1,24 @@
-using System.Xml;
 namespace JackAnalyzer;
 
-class JackAnalyzer
+class JackCompiler
 {
-    public static void Analyze(string path)
+    public static void Compile(string path)
     {
         if (path.EndsWith(".jack"))
         {
-            AnalyzeOne(path);
+            CompileOne(path);
         }
         else
         {
-            AnalyzeMany(path);
+            CompileMany(path);
         }
     }
-    public static void AnalyzeOne(string path)
+    public static void CompileOne(string path)
     {
         CompilationEngine cEngine = new(path, path);
         cEngine.CompileClass();
-        //TODO multiple files case, copy from other programs
     }
-    public static void AnalyzeMany(string path)
+    public static void CompileMany(string path)
     {
         var files = Directory.EnumerateFiles(path);
 
@@ -28,7 +26,7 @@ class JackAnalyzer
         {
             if (file.EndsWith(".jack"))
             {
-                AnalyzeOne(file);
+                CompileOne(file);
             }
         }
     }
