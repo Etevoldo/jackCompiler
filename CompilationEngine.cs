@@ -1,31 +1,35 @@
-using System.Xml;
+using System.ComponentModel;
+using System.Data;
+using System.Reflection.Emit;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 namespace JackAnalyzer;
 
 public class CompilationEngine
 {
     private string _currentToken;
+    private string _className;
     private JackTokenizer _tokenizer;
     private VMWriter _vmWriter;
     private SymbolTable _classTable = new();
     private SymbolTable _subroutineTable = new();
 
+
     public CompilationEngine(string inputPath, string outputPath)
     {
         _tokenizer = new(inputPath);
+        _className = Path.GetFileNameWithoutExtension(inputPath);
         _currentToken = _tokenizer.Advance();
 
         outputPath = outputPath.Replace(".jack", ".vm");
         _vmWriter = new(outputPath);
+
     }
 
     public void CompileClass()
     {
         Process("class");
-        if (_tokenizer.TokenType == TokenType.IDENTIFIER)
-        {
-            WriteNonIndexedIndentifier("class", "declared");
-            TryAdvance();
-        }
+        Process(_currentToken);
 
         Process("{");
         // classVarDec*
@@ -33,6 +37,7 @@ public class CompilationEngine
         {
             CompileClassVarDec();
         }
+
         while(_currentToken == "constructor" ||
             _currentToken == "function" ||
             _currentToken == "method")
@@ -54,88 +59,66 @@ public class CompilationEngine
             _ => Kind.NONE // not possible
         };
         Process(_currentToken);
-        //TryAdvance();
 
         //type
         string type;
-        if (_currentToken != "int" &&
-            _currentToken != "char" &&
-            _currentToken != "boolean" &&
-            _tokenizer.TokenType != TokenType.IDENTIFIER)
-        {
-            Process("syntax error: expected a type but found: "
-                    + _currentToken);
-        }
         type = _currentToken;
         Process(_currentToken);
 
         //varName
         string name;
-        if (_tokenizer.TokenType != TokenType.IDENTIFIER)
-        {
-            Process("syntax error: expected an identifier but found: "
-                    + _currentToken);
-        }
         name = _currentToken;
+
         _classTable.Define(name, type, kind);
 
-        WriteIdentifier(name, _classTable[name], "declared");
-
-        TryAdvance();
+        Process(_currentToken);
 
         while (_currentToken == ",")
         {
             Process(",");
             //varName
-            if (_tokenizer.TokenType != TokenType.IDENTIFIER)
-            {
-                Process("syntax error: expected an identifier but found: "
-                        + _currentToken);
-            }
             name = _currentToken;
             _classTable.Define(name, type, kind);
 
-            WriteIdentifier(name, _classTable[name], "declared");
-
-            TryAdvance();
+            Process(_currentToken);
         }
 
         Process(";");
     }
 
+    private record SubroutineInfo
+    (
+        string Kind, string ReturnType, string Name
+    );
+
     private void CompileSubRoutine()
     {
+        _subroutineTable.Reset(); // pg. 291
+
         // constructor || function || method
-        // (already asserted at function call)
+        string subRoutineKind = _currentToken;
         Process(_currentToken);
 
-        // 'void' || type
-        if (_currentToken == "void")
-        {
-            Process("void");
-        } //type
-        else if (_currentToken == "int" ||
-            _currentToken == "char" ||
-            _currentToken == "boolean")
-        {
-            Process(_tokenizer.Keyword);
-        }
-        else if (_tokenizer.TokenType == TokenType.IDENTIFIER)
-        {
-            WriteNonIndexedIndentifier("class", "used");
-            TryAdvance();
-        }
+        if (subRoutineKind == "method")
+            _subroutineTable.Define("this", _className, Kind.ARG);
+
+        // ('void' || type)
+        string subroutineReturnType = _currentToken;
+        Process(_currentToken);
 
         //subroutineName
-        if (_tokenizer.TokenType == TokenType.IDENTIFIER)
-        {
-            WriteNonIndexedIndentifier("subroutine","declared");
-            TryAdvance();
-        }
+        string subroutineName = _currentToken;
+        Process(_currentToken);
+
+        SubroutineInfo info =
+            new(subRoutineKind, subroutineReturnType, subroutineName);
+
         Process("(");
         CompileParameterList();
         Process(")");
-        CompileSubroutineBody();
+        // passing header info to write the header after var declaration
+        CompileSubroutineBody(info);
+
     }
 
     private void CompileParameterList()
@@ -146,73 +129,73 @@ public class CompilationEngine
         }
 
         //type
-        if (_currentToken != "int" &&
-            _currentToken != "char" &&
-            _currentToken != "boolean" &&
-            _tokenizer.TokenType != TokenType.IDENTIFIER)
-        {
-            Process("syntax error: expected a type but found: "
-                    + _currentToken);
-            return;
-        }
         string type = _currentToken;
         Process(_currentToken);
 
         //varName
         string name;
-        if (_tokenizer.TokenType != TokenType.IDENTIFIER)
-        {
-            Process("syntax error: expected an identifier but found: "
-                    + _currentToken);
-        }
         name = _currentToken;
+        Process(_currentToken);
 
         _subroutineTable.Define(name, type, Kind.ARG);
 
         WriteIdentifier(name, _subroutineTable[name], "declared");
 
-        TryAdvance();
 
         //(',' type varName)*
         while (_currentToken == ",")
         {
             Process(",");
             //type
-            if (_currentToken != "int" &&
-                _currentToken != "char" &&
-                _currentToken != "boolean" &&
-                _tokenizer.TokenType != TokenType.IDENTIFIER)
-            {
-                Process("syntax error: expected a type but found: "
-                        + _currentToken);
-            }
             type = _currentToken;
             Process(_currentToken);
 
-            if (_tokenizer.TokenType != TokenType.IDENTIFIER)
-            {
-                Process("syntax error: expected an identifier but found: "
-                        + _currentToken);
-            }
             name = _currentToken;
+            Process(_currentToken);
 
             _subroutineTable.Define(name, type, Kind.ARG);
 
             WriteIdentifier(name, _subroutineTable[name], "declared");
-
-            TryAdvance();
         }
     }
 
-    private void CompileSubroutineBody()
+    private void CompileSubroutineBody(SubroutineInfo subroutineInfo)
     {
         Process("{");
         while(_currentToken == "var")
         {
             CompileVarDec();
         }
+
+        string functionCommandName = $"{_className}.{subroutineInfo.Name}";
+        int nVars = _subroutineTable.VarCount(Kind.VAR);
+        _vmWriter.WriteFunction(functionCommandName, nVars);
+
+        // aligns base memory of the object
+        if (subroutineInfo.Kind == "method") 
+        {
+            _vmWriter.WritePush(Segment.ARGUMENT, 0);
+            _vmWriter.WritePop(Segment.POINTER, 0);
+        }
+
         CompileStatements();
         Process("}");
+
+        if (subroutineInfo.Kind == "constructor")
+        {
+            int nFields = _subroutineTable.VarCount(Kind.FIELD);
+            _vmWriter.WritePush(Segment.CONSTANT, nFields);
+            _vmWriter.WriteCall("Memory.alloc", 1);
+            _vmWriter.WritePop(Segment.POINTER, 0);
+            _vmWriter.WritePush(Segment.POINTER, 0);
+            _vmWriter.WriteReturn();
+        }
+
+        if (subroutineInfo.ReturnType == "void")
+        {
+            _vmWriter.WritePush(Segment.CONSTANT, 0);
+            _vmWriter.WriteReturn();
+        }
     }
 
     private void CompileStatements()
@@ -314,6 +297,7 @@ public class CompilationEngine
 
     private void CompileExpression()
     {
+        // term
         CompileTerm();
         bool isOp = _currentToken switch
         {
@@ -321,6 +305,7 @@ public class CompilationEngine
             "|" or "<" or ">" or "=" => true,
             _=> false
         };
+        // (op term)*
         while (isOp)
         {
             Process(_currentToken);
@@ -332,6 +317,22 @@ public class CompilationEngine
                 _=> false
             };
         }
+    }
+
+    // important does not work for Command.neg as both share the same keyword
+    private static Command OpToCommand(string op)
+    {
+        return op switch
+        {
+            "+" => Command.add,
+            "-" => Command.sub,
+            "=" => Command.eq,
+            ">" => Command.gt,
+            "<" => Command.lt,
+            "&" => Command.and,
+            "|" => Command.or,
+            _ => throw new InvalidEnumArgumentException(op)
+        };
     }
 
     private void CompileTerm()
@@ -387,9 +388,7 @@ public class CompilationEngine
         }
         else if (lookAhead == "(")
         {
-            //Process(_currentToken); // subroutineName
-            WriteNonIndexedIndentifier("subroutine", "used");
-            TryAdvance();
+            Process(_currentToken); // subroutineName
             Process("(");
             CompileExpressionList();
             Process(")");
@@ -413,6 +412,30 @@ public class CompilationEngine
         }
     }
 
+    private void CodeWrite(string exp)
+    {
+        string LookAhead = _tokenizer.LookAhead();
+        if (Int32.TryParse(exp, out int constant))
+        {
+            _vmWriter.WritePush(Segment.CONSTANT, constant);
+            return;
+        }
+        if (TryFindVar(exp, out Symbol symbol))
+        {
+            Segment segment = symbol.Kind switch
+            {
+                Kind.STATIC => Segment.STATIC,
+                Kind.FIELD => Segment.THIS,
+                Kind.VAR => Segment.LOCAL,
+                Kind.ARG => Segment.ARGUMENT,
+                _ => throw new InvalidEnumArgumentException(
+                        $"exp {symbol.Kind}")
+            };
+            _vmWriter.WritePush(segment, symbol.Index);
+            return;
+        }
+    }
+
     private void CompileExpressionList()
     {
 
@@ -431,33 +454,16 @@ public class CompilationEngine
     }
     private void CompileVarDec()
     {
-
         Process("var");
         //type
-        if (_currentToken != "int" &&
-            _currentToken != "char" &&
-            _currentToken != "boolean" &&
-            _tokenizer.TokenType != TokenType.IDENTIFIER)
-        {
-            Process("syntax error: expected a type but found: "
-                    + _currentToken);
-        }
         string type = _currentToken;
         Process(_currentToken);
 
         // varName
-        if (_tokenizer.TokenType != TokenType.IDENTIFIER)
-        {
-            Process("syntax error: expected an identifier but found: "
-                    + _currentToken);
-        }
         string name = _currentToken;
+        Process(_currentToken);
 
         _subroutineTable.Define(name, type, Kind.VAR);
-
-        WriteIdentifier(name, _subroutineTable[name], "declared");
-
-        TryAdvance();
 
         while (_currentToken == ",")
         {
@@ -472,7 +478,6 @@ public class CompilationEngine
 
             _subroutineTable.Define(name, type, Kind.VAR);
 
-            WriteIdentifier(name, _subroutineTable[name], "declared");
             TryAdvance();
         }
         Process(";");
@@ -481,32 +486,35 @@ public class CompilationEngine
 
     private void Process(string str)
     {
-        if (_tokenizer.TokenType == TokenType.IDENTIFIER)
+        if (_currentToken == str)
         {
-            // uses symbolTable.TryGetValue(value, out value), if fails
-            Symbol symbol;
-            if (_subroutineTable.TryGetEntry(str, out symbol))
-            {
-                WriteIdentifier(str, symbol, "used");
-            }
-            else if (_classTable.TryGetEntry(str, out symbol))
-            {
-                WriteIdentifier(str, symbol, "used");
-            }
-            else // can only be class category
-            {
-                WriteNonIndexedIndentifier("class", "used");
-            }
+            
         }
-        else if (_currentToken == str)
-            WriteElement(str);
         else
         {
-            //throw new SyntaxErrorException(
-            //    $"SYNTAX ERROR: ${_currentToken} is expected to be ${str}");
+            throw new SyntaxErrorException(
+                $"SYNTAX ERROR: ${_currentToken} is expected to be ${str}");
         }
 
         TryAdvance();
+    }
+
+
+    private bool TryFindVar(string exp, out Symbol symbol)
+    {
+        if (_subroutineTable.TryGetEntry(exp, out Symbol s1))
+        {
+            symbol = s1;
+            return true;
+        }
+        if (_subroutineTable.TryGetEntry(exp, out Symbol s2))
+        {
+            symbol = s2;
+            return true;
+        }
+
+        symbol = new("", Kind.NONE, 0);
+        return false;
     }
 
     private void TryAdvance()
