@@ -223,10 +223,8 @@ public class CompilationEngine
     {
 
         Process("let");
-        if (_tokenizer.TokenType == TokenType.IDENTIFIER) // varName
-        {
-            Process(_tokenizer.Identifier);
-        }
+        string varName = _tokenizer.Identifier;
+        Process(_tokenizer.Identifier); // varName
 
         // ('[' expression ']')?
         if (_currentToken == "[")
@@ -239,7 +237,24 @@ public class CompilationEngine
         CompileExpression();
         Process(";");
 
+        if (!TryFindVar(varName, out Symbol symbol))
+        {
+            throw new KeyNotFoundException($"{varName} does not exist");
+        }
+
+        Segment segment = KindToSegment(symbol.Kind);
+        _vmWriter.WritePop(segment, symbol.Index);
     }
+
+    private static Segment KindToSegment(Kind kind) => kind switch
+    {
+        Kind.ARG => Segment.ARGUMENT,
+        Kind.FIELD => Segment.THIS,
+        Kind.STATIC => Segment.STATIC,
+        Kind.VAR => Segment.LOCAL,
+        _ => throw new InvalidEnumArgumentException(
+            $"Invalid Kind: {kind}")
+    };
     private void CompileIfStatement()
     {
         Process("if");
@@ -427,15 +442,8 @@ public class CompilationEngine
         // varName <anything else>
         else if (TryFindVar(_currentToken, out Symbol symbol))
         {
-            Segment segment = symbol.Kind switch
-            {
-                Kind.STATIC => Segment.STATIC,
-                Kind.FIELD => Segment.THIS,
-                Kind.VAR => Segment.LOCAL,
-                Kind.ARG => Segment.ARGUMENT,
-                _ => throw new InvalidEnumArgumentException(
-                        $"exp {symbol.Kind}")
-            };
+            Process(_tokenizer.Identifier);
+            Segment segment = KindToSegment(symbol.Kind);
             _vmWriter.WritePush(segment, symbol.Index);
         }
         else // variable not found
