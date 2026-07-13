@@ -1,8 +1,5 @@
 using System.ComponentModel;
 using System.Data;
-using System.Reflection.Emit;
-using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 namespace JackAnalyzer;
 
 public class CompilationEngine
@@ -13,7 +10,6 @@ public class CompilationEngine
     private VMWriter _vmWriter;
     private SymbolTable _classTable = new();
     private SymbolTable _subroutineTable = new();
-
 
     public CompilationEngine(string inputPath, string outputPath)
     {
@@ -121,11 +117,12 @@ public class CompilationEngine
 
     }
 
-    private void CompileParameterList()
+    private int CompileParameterList()
     {
+        int parameterListLenght = 0;
         if (_currentToken == ")") // empty parameter list
         {
-            return;
+            return parameterListLenght;
         }
 
         //type
@@ -133,14 +130,11 @@ public class CompilationEngine
         Process(_currentToken);
 
         //varName
-        string name;
-        name = _currentToken;
+        string name = _currentToken;
         Process(_currentToken);
+        parameterListLenght++;
 
         _subroutineTable.Define(name, type, Kind.ARG);
-
-        WriteIdentifier(name, _subroutineTable[name], "declared");
-
 
         //(',' type varName)*
         while (_currentToken == ",")
@@ -152,11 +146,11 @@ public class CompilationEngine
 
             name = _currentToken;
             Process(_currentToken);
+            parameterListLenght++;
 
             _subroutineTable.Define(name, type, Kind.ARG);
-
-            WriteIdentifier(name, _subroutineTable[name], "declared");
         }
+        return parameterListLenght;
     }
 
     private void CompileSubroutineBody(SubroutineInfo subroutineInfo)
@@ -223,8 +217,6 @@ public class CompilationEngine
                 _=> false
             };
         }
-        // WriteEndElement would write a short
-        // end tag "<tag/>" if the list is empty
     }
 
     private void CompileLetStatement()
@@ -283,6 +275,7 @@ public class CompilationEngine
         Process("do");
         LookAheadCase(); 
         Process(";");
+        _vmWriter.WritePop(Segment.TEMP, 0);
     }
 
     private void CompileReturnStatement()
@@ -299,48 +292,65 @@ public class CompilationEngine
     {
         // term
         CompileTerm();
-        bool isOp = _currentToken switch
+
+        // (op term)*;
+        while (isOperator(_currentToken))
         {
-            "+" or "-" or "*" or "/" or "&" or
-            "|" or "<" or ">" or "=" => true,
-            _=> false
-        };
-        // (op term)*
-        while (isOp)
-        {
+            string curOperator = _currentToken;
             Process(_currentToken);
             CompileTerm();
-            isOp = _currentToken switch
-            {
-                "+" or "-" or "*" or "/" or "&" or
-                "|" or "<" or ">" or "=" => true,
-                _=> false
-            };
+            // postfix write
+            WriteOperation(curOperator);
         }
     }
 
-    // important does not work for Command.neg as both share the same keyword
-    private static Command OpToCommand(string op)
+    // Takes care of OS classes for multiplication and division
+    private void WriteOperation(string op)
     {
-        return op switch
+        if (op == "*")
         {
-            "+" => Command.add,
-            "-" => Command.sub,
-            "=" => Command.eq,
-            ">" => Command.gt,
-            "<" => Command.lt,
-            "&" => Command.and,
-            "|" => Command.or,
-            _ => throw new InvalidEnumArgumentException(op)
-        };
+            _vmWriter.WriteCall("Math.multiply", 2);
+        }
+        else if (op == "/")
+        {
+            _vmWriter.WriteCall("Math.Divide", 2);
+        }
+        else
+        {
+            _vmWriter.WriteArithmetic(OpToCommand(op));
+        }
+
     }
+
+    private static bool isOperator(string token) => token switch
+    {
+        "+" or "-" or "*" or "/" or "&" or
+        "|" or "<" or ">" or "=" => true,
+        _=> false
+    };
+
+    // important: does not work for Command.neg as both share the same keyword
+    private static Command OpToCommand(string op) => op switch
+    {
+        "+" => Command.add,
+        "-" => Command.sub,
+        "=" => Command.eq,
+        ">" => Command.gt,
+        "<" => Command.lt,
+        "&" => Command.and,
+        "|" => Command.or,
+        _ => throw new InvalidEnumArgumentException(op)
+    };
 
     private void CompileTerm()
     {
-
-        if (_tokenizer.TokenType == TokenType.INT_CONST ||
-            _tokenizer.TokenType == TokenType.STRING_CONST)
+        if ( _tokenizer.TokenType == TokenType.STRING_CONST)
         {
+            Process(_currentToken);
+        }
+        else if (_tokenizer.TokenType == TokenType.INT_CONST)
+        {
+            _vmWriter.WritePush(Segment.CONSTANT, _tokenizer.IntVal);
             Process(_currentToken);
         }
         else if (_currentToken == "true" ||
@@ -348,6 +358,7 @@ public class CompilationEngine
                  _currentToken == "null" ||
                  _currentToken == "this")
         {
+            //TODO classes
             Process(_currentToken);
         }
         else if (_currentToken == "(")
@@ -358,8 +369,11 @@ public class CompilationEngine
         }
         else if (_currentToken == "-" || _currentToken == "~")
         {
+            Command command
+                    = (_currentToken == "-") ? Command.neg : Command.and;
             Process(_currentToken);
             CompileTerm();
+            _vmWriter.WriteArithmetic(command);
         } 
         else if (_tokenizer.TokenType == TokenType.IDENTIFIER)
         {
@@ -373,7 +387,7 @@ public class CompilationEngine
         * 1. varName '[' ...
         * 2. subroutineName '(' ...
         * 3. (className | varName) '.' ...
-        * 4. varName <anything else>
+        * 4. varName '<anything else>'
         * using the lookahead to determine which of these rules to call
     */
     private void LookAheadCase()
@@ -381,6 +395,7 @@ public class CompilationEngine
         string lookAhead = _tokenizer.LookAhead();
         if (lookAhead == "[")
         {
+            //TODO: arrays
             Process(_currentToken);
             Process("[");
             CompileExpression();
@@ -388,39 +403,29 @@ public class CompilationEngine
         }
         else if (lookAhead == "(")
         {
+            string subroutineName = _currentToken;
             Process(_currentToken); // subroutineName
             Process("(");
-            CompileExpressionList();
+            int nArgs = CompileExpressionList();
             Process(")");
+            //TODO special names for subroutines(?)
+            _vmWriter.WriteCall(subroutineName, nArgs);
         }
         else if (lookAhead == ".")
         {
+            string identifier = _currentToken;
             Process(_currentToken); // className | varName
             Process(".");
-            if (_tokenizer.TokenType == TokenType.IDENTIFIER)
-            {
-                WriteNonIndexedIndentifier("subroutine", "used");
-                TryAdvance();
-            }
+            string subroutineName = _currentToken;
+            Process(_currentToken); // subroutineName
             Process("(");
-            CompileExpressionList();
+            int nArgs = CompileExpressionList();
             Process(")");
+            //TODO special names for subroutines(?)
+            _vmWriter.WriteCall($"{identifier}.{subroutineName}", nArgs);
         }
-        else // varName <anything else>
-        {
-            Process(_currentToken);
-        }
-    }
-
-    private void CodeWrite(string exp)
-    {
-        string LookAhead = _tokenizer.LookAhead();
-        if (Int32.TryParse(exp, out int constant))
-        {
-            _vmWriter.WritePush(Segment.CONSTANT, constant);
-            return;
-        }
-        if (TryFindVar(exp, out Symbol symbol))
+        // varName <anything else>
+        else if (TryFindVar(_currentToken, out Symbol symbol))
         {
             Segment segment = symbol.Kind switch
             {
@@ -432,25 +437,29 @@ public class CompilationEngine
                         $"exp {symbol.Kind}")
             };
             _vmWriter.WritePush(segment, symbol.Index);
-            return;
+        }
+        else // variable not found
+        {
+            Process(_currentToken);
         }
     }
 
-    private void CompileExpressionList()
+    private int CompileExpressionList()
     {
-
+        int numberOfExpressions = 0;
         if (_currentToken == ")") // unhappy path
         {
-            return;
+            return numberOfExpressions;
         }
-
         CompileExpression();
+        numberOfExpressions++;
         while (_currentToken == ",")
         {
             Process(",");
             CompileExpression();
+            numberOfExpressions++;
         }
-
+        return numberOfExpressions;
     }
     private void CompileVarDec()
     {
@@ -475,10 +484,9 @@ public class CompilationEngine
                         + _currentToken);
             }
             name = _currentToken;
+            Process(_currentToken);
 
             _subroutineTable.Define(name, type, Kind.VAR);
-
-            TryAdvance();
         }
         Process(";");
 
@@ -498,7 +506,6 @@ public class CompilationEngine
 
         TryAdvance();
     }
-
 
     private bool TryFindVar(string exp, out Symbol symbol)
     {
