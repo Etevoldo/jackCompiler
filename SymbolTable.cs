@@ -7,14 +7,14 @@ class SymbolTable
     // Indexers!
     public Symbol this[string i] => Table[i];
 
-    public bool TryGetEntry(string name, out Symbol value)
+    public bool TryGetEntry(string name, out Symbol entry)
     {
-        if (Table.ContainsKey(name))
+        if (Table.TryGetValue(name, out _))
         {
-            value = Table[name];
+            entry = Table[name];
             return true;
         }
-        value = null!;
+        entry = new();
         return false;
     }
 
@@ -40,7 +40,3 @@ class SymbolTable
     public Kind KindOf(string name) => Table[name].Kind;
     public string TypeOf(string name) => Table[name].Type;
 }
-
-public record Symbol(string Type, Kind Kind, int Index);
-
-public enum Kind { STATIC, FIELD, ARG, VAR, NONE }
