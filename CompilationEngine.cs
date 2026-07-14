@@ -6,6 +6,7 @@ public class CompilationEngine
 {
     private string _currentToken;
     private string _className;
+    private int _labelCounter = 0;
     private JackTokenizer _tokenizer;
     private VMWriter _vmWriter;
     private SymbolTable _classTable = new();
@@ -255,34 +256,61 @@ public class CompilationEngine
         _ => throw new InvalidEnumArgumentException(
             $"Invalid Kind: {kind}")
     };
+
+    private string GetNextLabel() => $"L{_labelCounter++}";
     private void CompileIfStatement()
     {
         Process("if");
         Process("(");
         CompileExpression();
+
+        string labelFalse = GetNextLabel();
+        _vmWriter.WriteArithmetic(Command.not);
+        _vmWriter.WriteIf(labelFalse);
+
         Process(")");
         Process("{");
         CompileStatements();
         Process("}");
 
+        string labelOut = GetNextLabel();
+        _vmWriter.WriteGoto(labelOut);
+        //TODO has to exist
+        _vmWriter.WriteLabel(labelFalse); 
         if (_currentToken == "else") // ('else' '{' statements '}')?
         {
-            Process(_currentToken);
+            Process(_tokenizer.Keyword);
             Process("{");
             CompileStatements();
             Process("}");
         }
+
+        _vmWriter.WriteLabel(labelOut);
     }
 
     private void CompileWhileStatement()
     {
         Process("while");
         Process("(");
+
+        string labelTrue = GetNextLabel();
+        _vmWriter.WriteLabel(labelTrue);
+
         CompileExpression();
+
+        string labelFalse = GetNextLabel();
+        _vmWriter.WriteArithmetic(Command.not);
+        _vmWriter.WriteIf(labelFalse);
+
         Process(")");
         Process("{");
         CompileStatements();
+
+        _vmWriter.WriteGoto(labelTrue);
+
         Process("}");
+
+        _vmWriter.WriteLabel(labelFalse);
     }
 
     private void CompileDoStatement()
@@ -301,6 +329,7 @@ public class CompilationEngine
             CompileExpression();
         }
         Process(";");
+        _vmWriter.WriteReturn();
     }
 
     private void CompileExpression()
@@ -368,13 +397,21 @@ public class CompilationEngine
             _vmWriter.WritePush(Segment.CONSTANT, _tokenizer.IntVal);
             Process(_currentToken);
         }
-        else if (_currentToken == "true" ||
-                 _currentToken == "false"||
-                 _currentToken == "null" ||
-                 _currentToken == "this")
+        else if (_currentToken == "false" || _currentToken == "null")
         {
-            //TODO classes
             Process(_currentToken);
+            _vmWriter.WritePush(Segment.CONSTANT, 0);
+        }
+        else if (_currentToken == "true")
+        {
+            Process(_currentToken);
+            _vmWriter.WritePush(Segment.CONSTANT, 1);
+            _vmWriter.WriteArithmetic(Command.neg);
+        }
+        else if (_currentToken == "this")
+        {
+            Process(_currentToken);
+            _vmWriter.WritePush(Segment.POINTER, 0);
         }
         else if (_currentToken == "(")
         {
@@ -385,7 +422,7 @@ public class CompilationEngine
         else if (_currentToken == "-" || _currentToken == "~")
         {
             Command command
-                    = (_currentToken == "-") ? Command.neg : Command.and;
+                    = (_currentToken == "-") ? Command.neg : Command.not;
             Process(_currentToken);
             CompileTerm();
             _vmWriter.WriteArithmetic(command);
