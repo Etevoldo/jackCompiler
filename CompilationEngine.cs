@@ -564,8 +564,7 @@ public class CompilationEngine
             symbol = s2;
             return true;
         }
-
-        symbol = new("", Kind.NONE, 0);
+        symbol = new();
         return false;
     }
 
