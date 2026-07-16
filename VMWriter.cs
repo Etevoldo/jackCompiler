@@ -4,10 +4,7 @@ public class VMWriter
 {
     private List<string> _lines = [];
     private string _outputPath;
-    public VMWriter(string outputPath)
-    {
-        _outputPath = outputPath;
-    }
+    public VMWriter(string outputPath) { _outputPath = outputPath; }
 
     public void WritePush(Segment seg, int index)
     {
@@ -23,9 +20,9 @@ public class VMWriter
 
     public void WriteLabel(string label) => _lines.Add($"label {label}");
 
-    public void WriteGoto(string label) => _lines.Add($"goto {label}");
+    public void WriteGoto(string label) => _lines.Add($"\tgoto {label}");
 
-    public void WriteIf(string label) => _lines.Add($"if-goto {label}");
+    public void WriteIf(string label) => _lines.Add($"\tif-goto {label}");
 
     public void WriteCall(string name, int nArgs)
     {
@@ -34,15 +31,12 @@ public class VMWriter
 
     public void WriteFunction(string name, int nVars)
     {
-        _lines.Add($"\tfunction {name} {nVars}");
+        _lines.Add($"function {name} {nVars}");
     }
 
     public void WriteReturn() => _lines.Add("\treturn");
 
-    public void DeleteLastLine() => _lines.RemoveAt(_lines.Count - 1);
-
     public void Close() => File.WriteAllLines(_outputPath, _lines);
-
 
 }
 public enum Segment 
