@@ -573,11 +573,7 @@ public class CompilationEngine
 
     private void Process(string str)
     {
-        if (_currentToken == str)
-        {
-            
-        }
-        else
+        if (_currentToken != str)
         {
             throw new SyntaxErrorException(
                 $"SYNTAX ERROR: ${_currentToken} is expected to be ${str}");
@@ -627,27 +623,5 @@ public class CompilationEngine
     {
         if (!_tokenizer.HasMoreTokens()) return;
         _currentToken = _tokenizer.Advance();
-    }
-
-    public void WriteElement(string token)
-    {
-        string xmlTag = _tokenizer.TokenType switch
-        {
-            TokenType.KEYWORD => "keyword",
-            TokenType.SYMBOL => "symbol",
-            TokenType.IDENTIFIER => "identifier",
-            TokenType.INT_CONST => "integerConstant",
-            TokenType.STRING_CONST => "stringConstant",
-            _ => "TOKEN TYPE ERROR",
-        };
-
-    }
-
-    private void WriteIdentifier(string name, Symbol symbol, string usage)
-    {
-    }
-
-    private void WriteNonIndexedIndentifier(string category, string usage)
-    {
     }
 }
