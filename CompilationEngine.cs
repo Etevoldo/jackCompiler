@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Data;
+using System.Net;
 namespace JackAnalyzer;
 
 public class CompilationEngine
@@ -224,25 +225,35 @@ public class CompilationEngine
         Process("let");
         string varName = _tokenizer.Identifier;
         Process(_tokenizer.Identifier); // varName
-
-        // ('[' expression ']')?
-        if (_currentToken == "[")
-        {
-            Process("[");
-            CompileExpression(); // can of worms
-            Process("]");
-        }
-        Process("=");
-        CompileExpression();
-        Process(";");
-
         if (!TryFindVar(varName, out Symbol symbol))
         {
             throw new KeyNotFoundException($"{varName} does not exist");
         }
 
-        Segment segment = KindToSegment(symbol.Kind);
-        _vmWriter.WritePop(segment, symbol.Index);
+        // ('[' expression ']')?
+        if (_currentToken == "[")
+        {
+            _vmWriter.WritePush(KindToSegment(symbol.Kind), symbol.Index);
+            Process("[");
+            CompileExpression(); // can of worms
+            _vmWriter.WriteArithmetic(Command.add);
+            Process("]");
+            Process("=");
+            CompileExpression();
+            _vmWriter.WritePop(Segment.TEMP, 0);
+            _vmWriter.WritePop(Segment.POINTER, 1);
+            _vmWriter.WritePush(Segment.TEMP, 0);
+            _vmWriter.WritePop(Segment.THAT, 0);
+            Process(";");
+        }
+        else // non-array assignment case
+        {
+            Process("=");
+            CompileExpression();
+            Segment segment = KindToSegment(symbol.Kind);
+            _vmWriter.WritePop(segment, symbol.Index);
+            Process(";");
+        }
     }
 
     private static Segment KindToSegment(Kind kind) => kind switch
@@ -445,11 +456,22 @@ public class CompilationEngine
         string lookAhead = _tokenizer.LookAhead();
         if (lookAhead == "[")
         {
-            //TODO: arrays
+            string identifier = _currentToken;
+            if (!TryFindVar(identifier, out Symbol symbol))
+            {
+                throw new KeyNotFoundException(identifier);
+            }
+            _vmWriter.WritePush(KindToSegment(symbol.Kind), symbol.Index);
             Process(_currentToken);
             Process("[");
-            CompileExpression();
+            CompileExpression(); 
             Process("]");
+            // (arr + expression) at stack top
+            _vmWriter.WriteArithmetic(Command.add);
+            // make THAT point to (arr + expression)
+            _vmWriter.WritePop(Segment.POINTER, 1);
+            // and push the value pointed to!
+            _vmWriter.WritePush(Segment.THAT, 0);
         }
         else if (lookAhead == "(") // current object method call
         {
