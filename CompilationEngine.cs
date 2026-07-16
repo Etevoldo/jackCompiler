@@ -93,8 +93,8 @@ public class CompilationEngine
         _subroutineTable.Reset(); // pg. 291
 
         // constructor || function || method
-        string subRoutineKind = _currentToken;
-        Process(_currentToken);
+        string subRoutineKind = _tokenizer.Keyword;
+        Process(_tokenizer.Keyword);
 
         if (subRoutineKind == "method")
             _subroutineTable.Define("this", _className, Kind.ARG);
@@ -104,8 +104,8 @@ public class CompilationEngine
         Process(_currentToken);
 
         //subroutineName
-        string subroutineName = _currentToken;
-        Process(_currentToken);
+        string subroutineName = _tokenizer.Identifier;
+        Process(_tokenizer.Identifier);
 
         SubroutineInfo info =
             new(subRoutineKind, subroutineReturnType, subroutineName);
@@ -173,18 +173,16 @@ public class CompilationEngine
             _vmWriter.WritePop(Segment.POINTER, 0);
         }
 
-        CompileStatements();
-        Process("}");
-
         if (subroutineInfo.Kind == "constructor")
         {
-            int nFields = _subroutineTable.VarCount(Kind.FIELD);
+            int nFields = _classTable.VarCount(Kind.FIELD);
             _vmWriter.WritePush(Segment.CONSTANT, nFields);
             _vmWriter.WriteCall("Memory.alloc", 1);
             _vmWriter.WritePop(Segment.POINTER, 0);
-            _vmWriter.WritePush(Segment.POINTER, 0);
-            _vmWriter.WriteReturn();
         }
+
+        CompileStatements();
+        Process("}");
 
         if (subroutineInfo.ReturnType == "void")
         {
@@ -338,7 +336,7 @@ public class CompilationEngine
         CompileTerm();
 
         // (op term)*;
-        while (isOperator(_currentToken))
+        while (IsOperator(_currentToken))
         {
             string curOperator = _currentToken;
             Process(_currentToken);
@@ -347,6 +345,13 @@ public class CompilationEngine
             WriteOperation(curOperator);
         }
     }
+
+    private static bool IsOperator(string token) => token switch
+    {
+        "+" or "-" or "*" or "/" or "&" or
+        "|" or "<" or ">" or "=" => true,
+        _=> false
+    };
 
     // Takes care of OS classes for multiplication and division
     private void WriteOperation(string op)
@@ -365,13 +370,6 @@ public class CompilationEngine
         }
 
     }
-
-    private static bool isOperator(string token) => token switch
-    {
-        "+" or "-" or "*" or "/" or "&" or
-        "|" or "<" or ">" or "=" => true,
-        _=> false
-    };
 
     // important: does not work for Command.neg as both share the same keyword
     private static Command OpToCommand(string op) => op switch
@@ -437,7 +435,7 @@ public class CompilationEngine
     /* lookahead case
         * there are 4 cases when the current token is an identifier:
         * 1. varName '[' ...
-        * 2. subroutineName '(' ...
+        * 2. method '(' ...
         * 3. (className | varName) '.' ...
         * 4. varName '<anything else>'
         * using the lookahead to determine which of these rules to call
@@ -453,28 +451,42 @@ public class CompilationEngine
             CompileExpression();
             Process("]");
         }
-        else if (lookAhead == "(")
+        else if (lookAhead == "(") // current object method call
         {
             string subroutineName = _currentToken;
             Process(_currentToken); // subroutineName
             Process("(");
             int nArgs = CompileExpressionList();
             Process(")");
-            //TODO special names for subroutines(?)
-            _vmWriter.WriteCall(subroutineName, nArgs);
+            // current object reference
+            _vmWriter.WritePush(Segment.POINTER, 0);
+            _vmWriter.WriteCall($"{_className}.{subroutineName}", nArgs + 1);
         }
         else if (lookAhead == ".")
         {
             string identifier = _currentToken;
-            Process(_currentToken); // className | varName
-            Process(".");
-            string subroutineName = _currentToken;
-            Process(_currentToken); // subroutineName
-            Process("(");
-            int nArgs = CompileExpressionList();
-            Process(")");
-            //TODO special names for subroutines(?)
-            _vmWriter.WriteCall($"{identifier}.{subroutineName}", nArgs);
+            Process(_currentToken);
+            if (TryFindVar(identifier, out Symbol symbol)) 
+            { // varName case, method call
+                Process(".");
+                string methodName = _currentToken;
+                Process(_currentToken); // methodName
+                Process("(");
+                int nArgs = CompileExpressionList();
+                Process(")");
+                _vmWriter.WritePush(KindToSegment(symbol.Kind), symbol.Index);
+                _vmWriter.WriteCall($"{symbol.Type}.{methodName}", nArgs + 1);
+            }
+            else
+            { // className case, constructor or function call
+                Process(".");
+                string subroutineName = _currentToken;
+                Process(_currentToken); // subroutineName
+                Process("(");
+                int nArgs = CompileExpressionList();
+                Process(")");
+                _vmWriter.WriteCall($"{identifier}.{subroutineName}", nArgs);
+            }
         }
         // varName <anything else>
         else if (TryFindVar(_currentToken, out Symbol symbol))
@@ -559,7 +571,7 @@ public class CompilationEngine
             symbol = s1;
             return true;
         }
-        if (_subroutineTable.TryGetEntry(exp, out Symbol s2))
+        if (_classTable.TryGetEntry(exp, out Symbol s2))
         {
             symbol = s2;
             return true;
