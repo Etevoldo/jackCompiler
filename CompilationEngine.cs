@@ -399,7 +399,7 @@ public class CompilationEngine
     {
         if ( _tokenizer.TokenType == TokenType.STRING_CONST)
         {
-            Process(_currentToken);
+            CompileString();
         }
         else if (_tokenizer.TokenType == TokenType.INT_CONST)
         {
@@ -585,6 +585,27 @@ public class CompilationEngine
 
         TryAdvance();
     }
+
+    private void CompileString()
+    {
+        string stringVal = _currentToken;
+        Process(_currentToken);
+        _vmWriter.WritePush(Segment.CONSTANT, stringVal.Length);
+        _vmWriter.WriteCall("String.new", 1);
+        // loop
+        foreach (var ch in stringVal)
+        {
+            int charCode = CharToCode(ch);
+            _vmWriter.WritePush(Segment.CONSTANT, charCode);
+            // first argument is string object, second is the charCode
+            _vmWriter.WriteCall("String.appendChar", 2);
+        }
+    }
+
+    private static int CharToCode(char ch) => ch switch
+    {
+        '\n' => 128, _ => ch //dunno if it's redundant
+    };
 
     private bool TryFindVar(string exp, out Symbol symbol)
     {
