@@ -1,12 +1,13 @@
 using System.ComponentModel;
 using System.Data;
-using System.Net;
 namespace JackAnalyzer;
 
 public class CompilationEngine
 {
     private string _currentToken;
     private string _className;
+
+    private bool _isVoidReturnType;
     private int _labelCounter = 0;
     private JackTokenizer _tokenizer;
     private VMWriter _vmWriter;
@@ -102,6 +103,7 @@ public class CompilationEngine
 
         // ('void' || type)
         string subroutineReturnType = _currentToken;
+        _isVoidReturnType = subroutineReturnType == "void";
         Process(_currentToken);
 
         //subroutineName
@@ -185,11 +187,11 @@ public class CompilationEngine
         CompileStatements();
         Process("}");
 
-        if (subroutineInfo.ReturnType == "void")
-        {
-            _vmWriter.DeleteLastLine();
-            _vmWriter.WritePush(Segment.CONSTANT, 0);
-        }
+        //if (subroutineInfo.ReturnType == "void")
+        //{
+        //    //_vmWriter.DeleteLastLine();
+        //    _vmWriter.WritePush(Segment.CONSTANT, 0);
+        //}
         _vmWriter.WriteReturn();
     }
 
@@ -326,7 +328,7 @@ public class CompilationEngine
     private void CompileDoStatement()
     {
         Process("do");
-        LookAheadCase(); 
+        CompileExpression();
         Process(";");
         _vmWriter.WritePop(Segment.TEMP, 0);
     }
@@ -339,6 +341,10 @@ public class CompilationEngine
             CompileExpression();
         }
         Process(";");
+        if (_isVoidReturnType)
+        {
+            _vmWriter.WritePush(Segment.CONSTANT, 0);
+        }
         _vmWriter.WriteReturn();
     }
 
@@ -383,7 +389,7 @@ public class CompilationEngine
 
     }
 
-    // important: does not work for Command.neg as both share the same keyword
+    // important: does not work for Command.neg as both share the same symbol
     private static Command OpToCommand(string op) => op switch
     {
         "+" => Command.add,
@@ -479,10 +485,10 @@ public class CompilationEngine
             string subroutineName = _currentToken;
             Process(_currentToken); // subroutineName
             Process("(");
+            _vmWriter.WritePush(Segment.POINTER, 0);
             int nArgs = CompileExpressionList();
             Process(")");
             // current object reference
-            _vmWriter.WritePush(Segment.POINTER, 0);
             _vmWriter.WriteCall($"{_className}.{subroutineName}", nArgs + 1);
         }
         else if (lookAhead == ".")
@@ -495,9 +501,10 @@ public class CompilationEngine
                 string methodName = _currentToken;
                 Process(_currentToken); // methodName
                 Process("(");
+                // current object reference
+                _vmWriter.WritePush(KindToSegment(symbol.Kind), symbol.Index);
                 int nArgs = CompileExpressionList();
                 Process(")");
-                _vmWriter.WritePush(KindToSegment(symbol.Kind), symbol.Index);
                 _vmWriter.WriteCall($"{symbol.Type}.{methodName}", nArgs + 1);
             }
             else
