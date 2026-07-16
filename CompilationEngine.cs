@@ -373,7 +373,7 @@ public class CompilationEngine
         }
         else if (op == "/")
         {
-            _vmWriter.WriteCall("Math.Divide", 2);
+            _vmWriter.WriteCall("Math.divide", 2);
         }
         else
         {
