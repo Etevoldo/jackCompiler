@@ -81,9 +81,14 @@ public class JackTokenizer
 
     private string TokenizeKeyword()
     {
+        Match match = Regex.Match(_sourceCode, @"^\w+");
+        if (!match.Success)
+        {
+            return "";
+        }
         foreach (string keyword in keywords) 
         {
-            if (_sourceCode.StartsWith(keyword))
+            if (match.ToString() == keyword)
             {
                 return keyword;
             }
