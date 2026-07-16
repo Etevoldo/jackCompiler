@@ -187,9 +187,10 @@ public class CompilationEngine
 
         if (subroutineInfo.ReturnType == "void")
         {
+            _vmWriter.DeleteLastLine();
             _vmWriter.WritePush(Segment.CONSTANT, 0);
-            _vmWriter.WriteReturn();
         }
+        _vmWriter.WriteReturn();
     }
 
     private void CompileStatements()

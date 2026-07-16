@@ -11,15 +11,15 @@ public class VMWriter
 
     public void WritePush(Segment seg, int index)
     {
-        _lines.Add($"push {seg.ToString().ToLower()} {index}");
+        _lines.Add($"\tpush {seg.ToString().ToLower()} {index}");
     }
 
     public void WritePop(Segment seg, int index)
     {
-        _lines.Add($"pop {seg.ToString().ToLower()} {index}");
+        _lines.Add($"\tpop {seg.ToString().ToLower()} {index}");
     }
 
-    public void WriteArithmetic(Command command) => _lines.Add($"{command}");
+    public void WriteArithmetic(Command command) => _lines.Add($"\t{command}");
 
     public void WriteLabel(string label) => _lines.Add($"label {label}");
 
@@ -29,18 +29,20 @@ public class VMWriter
 
     public void WriteCall(string name, int nArgs)
     {
-        _lines.Add($"call {name} {nArgs}");
+        _lines.Add($"\tcall {name} {nArgs}");
     }
 
     public void WriteFunction(string name, int nVars)
     {
-        _lines.Add($"function {name} {nVars}");
+        _lines.Add($"\tfunction {name} {nVars}");
     }
 
-    public void WriteReturn() => _lines.Add("return");
+    public void WriteReturn() => _lines.Add("\treturn");
 
+    public void DeleteLastLine() => _lines.RemoveAt(_lines.Count - 1);
 
     public void Close() => File.WriteAllLines(_outputPath, _lines);
+
 
 }
 public enum Segment 
