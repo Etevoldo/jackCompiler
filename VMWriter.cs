@@ -1,4 +1,4 @@
-namespace JackAnalyzer;
+namespace JackCompiler;
 
 public class VMWriter
 {

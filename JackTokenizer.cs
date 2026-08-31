@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace JackAnalyzer;
+namespace JackCompiler;
 
 public class JackTokenizer
 {

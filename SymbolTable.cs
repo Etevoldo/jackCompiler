@@ -1,4 +1,4 @@
-namespace JackAnalyzer;
+namespace JackCompiler;
 
 class SymbolTable
 {

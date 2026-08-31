@@ -1,6 +1,6 @@
-namespace JackAnalyzer;
+namespace JackCompiler;
 
-class JackCompiler
+class Compiler
 {
     public static void Compile(string path)
     {

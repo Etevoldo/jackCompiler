@@ -1,4 +1,4 @@
-﻿namespace JackAnalyzer;
+﻿namespace JackCompiler;
 
 class Program
 {
@@ -10,7 +10,7 @@ class Program
             Console.WriteLine("Missing Input Jack file argument");
             return;
         }
-        JackCompiler.Compile(args[0]);
+        Compiler.Compile(args[0]);
         //VMwriterTesting();
     }
 }

@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Data;
-namespace JackAnalyzer;
+namespace JackCompiler;
 
 public class CompilationEngine
 {
